@@ -1,14 +1,345 @@
-{
-  "name": "MARKET TERMINAL",
-  "short_name": "MARKET",
-  "description": "世界の株式・為替・コモディティ ダッシュボード",
-  "start_url": "./market-dashboard.html",
-  "display": "standalone",
-  "background_color": "#020508",
-  "theme_color": "#020508",
-  "orientation": "portrait-primary",
-  "icons": [
-    { "src": "icon.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon.png", "sizes": "512x512", "type": "image/png" }
-  ]
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>MARKET TERMINAL</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MARKET">
+<meta name="theme-color" content="#020508">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:#020508; --bg2:#040b10; --panel:#060e16;
+  --border:#0c1e2c; --border2:#0f2d40;
+  --green:#00e5a0; --red:#ff3355; --blue:#00aaff;
+  --text:#b8d8ec; --text2:#7aa0b8; --muted:#2a5060;
+  --scan:rgba(0,160,255,0.022);
 }
+*{margin:0;padding:0;box-sizing:border-box;}
+html{overflow-x:hidden;}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:'Share Tech Mono',monospace;
+  min-height:100vh; overflow-x:hidden; max-width:100vw; touch-action:pan-y;
+}
+body::before{
+  content:''; position:fixed; inset:0; pointer-events:none; z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,var(--scan) 3px,var(--scan) 4px);
+}
+.header{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:12px 20px; border-bottom:1px solid var(--border2);
+  background:var(--bg2); position:sticky; top:0; z-index:500;
+}
+.logo{font-family:'Orbitron',sans-serif; font-size:15px; font-weight:900; letter-spacing:6px; color:var(--blue); text-shadow:0 0 20px rgba(0,170,255,0.5);}
+.logo em{color:var(--green); font-style:normal;}
+.header-r{display:flex; align-items:center; gap:14px;}
+.clock{font-size:12px; color:var(--green); letter-spacing:2px; text-shadow:0 0 10px rgba(0,229,160,0.4);}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.btn{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;background:transparent;border:1px solid var(--border2);color:var(--text2);padding:6px 12px;cursor:pointer;transition:all .2s;}
+.btn:hover{border-color:var(--blue);color:var(--blue);}
+.ticker-wrap{background:var(--bg2);border-bottom:1px solid var(--border);overflow:hidden;padding:5px 0;white-space:nowrap;touch-action:pan-y;}
+.ticker-track{display:inline-flex;animation:scroll 50s linear infinite;}
+.ticker-track:hover{animation-play-state:paused;}
+.ti{display:inline-flex;align-items:center;gap:6px;margin:0 20px;font-size:11px;}
+.ti-name{color:var(--muted);font-size:10px;}
+.up{color:var(--green);} .down{color:var(--red);} .flat{color:var(--text2);}
+@keyframes scroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+.main{padding:16px 16px 60px;max-width:1400px;margin:0 auto;overflow-x:hidden;}
+.sec-head{display:flex;align-items:center;gap:10px;margin:24px 0 12px;}
+.sec-label{font-family:'Orbitron',sans-serif;font-size:9px;letter-spacing:4px;color:var(--muted);}
+.sec-line{flex:1;height:1px;background:linear-gradient(to right,var(--border2),transparent);}
+.sec-tag{font-size:9px;color:var(--blue);border:1px solid var(--border2);padding:2px 8px;letter-spacing:2px;}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+@media(max-width:700px){.grid{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:420px){.grid{grid-template-columns:1fr;}}
+.card-slot{display:contents;}
+.inline-chart-wrap{grid-column:1/-1;margin-top:4px;}
+.card{
+  background:var(--panel);border:1px solid var(--border);
+  padding:14px 14px 12px;position:relative;overflow:hidden;
+  cursor:pointer;transition:border-color .2s,transform .15s;
+}
+.card::after{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(to right,transparent,var(--border2),transparent);}
+.card:hover{border-color:var(--border2);transform:translateY(-1px);}
+.card.selected{border-color:var(--blue)!important;box-shadow:0 0 16px rgba(0,170,255,0.1);}
+.c-tag{font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;display:flex;justify-content:space-between;}
+.c-name{font-family:'Orbitron',sans-serif;font-size:11px;color:var(--text2);letter-spacing:1px;margin-bottom:10px;}
+.c-chg{font-family:'Orbitron',sans-serif;font-size:28px;font-weight:700;line-height:1;display:flex;align-items:baseline;gap:6px;}
+.c-chg-sub{font-size:12px;font-family:'Share Tech Mono',monospace;}
+.c-spark{margin-top:10px;height:36px;width:100%;display:block;}
+.demo-tag{position:absolute;bottom:6px;right:8px;font-size:8px;color:var(--muted);letter-spacing:1px;opacity:.5;}
+.chart-panel{background:var(--panel);border:1px solid var(--border2);padding:18px 18px 16px;position:relative;}
+.chart-panel::after{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(to right,transparent,var(--blue),transparent);opacity:.3;}
+.cp-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px;padding-right:32px;}
+.cp-title{font-family:'Orbitron',sans-serif;font-size:12px;letter-spacing:2px;color:var(--text);}
+.cp-sub{font-size:10px;color:var(--muted);margin-top:3px;}
+.cp-chg{font-family:'Orbitron',sans-serif;font-size:22px;font-weight:700;text-align:right;}
+.cp-close{position:absolute;top:10px;right:12px;background:transparent;border:1px solid var(--border2);color:var(--muted);font-size:13px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;border-radius:2px;}
+.cp-close:hover{border-color:var(--red);color:var(--red);}
+.period-tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;}
+.ptab{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;padding:4px 12px;border:1px solid var(--border2);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s;}
+.ptab.active{border-color:var(--blue);color:var(--blue);background:rgba(0,170,255,0.08);}
+.ptab:hover:not(.active){color:var(--text2);}
+.chart-wrap{position:relative;height:260px;}
+.chart-loader{position:absolute;inset:0;background:rgba(2,5,8,0.85);display:none;align-items:center;justify-content:center;font-size:11px;letter-spacing:3px;color:var(--muted);z-index:10;}
+.spin{width:14px;height:14px;border:1px solid var(--border2);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;margin-right:8px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.statusbar{position:fixed;bottom:0;left:0;right:0;background:var(--bg2);border-top:1px solid var(--border);padding:5px 20px;display:flex;align-items:center;gap:20px;font-size:9px;letter-spacing:2px;color:var(--muted);z-index:500;}
+.sb-dot{width:5px;height:5px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);}
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="logo">MARKET<em>■</em>TERMINAL</div>
+  <div class="header-r">
+    <div class="clock" id="clock">--:--:--</div>
+    <div class="dot"></div>
+    <button class="btn" onclick="loadAll()">⟳</button>
+  </div>
+</header>
+<div class="ticker-wrap"><div class="ticker-track" id="tickerTrack"><span class="ti"><span class="ti-name">LOADING...</span></span></div></div>
+<div class="main">
+  <div class="sec-head">
+    <div class="sec-label">EQUITY INDICES</div>
+    <div class="sec-line"></div>
+    <div class="sec-tag">株式指数</div>
+  </div>
+  <div class="grid" id="equityGrid"></div>
+</div>
+<div class="statusbar">
+  <div style="display:flex;align-items:center;gap:6px"><div class="sb-dot"></div><span>LIVE</span></div>
+  <span>更新: <span id="lastUpdate" style="color:var(--text2)">—</span></span>
+  <span>※ 取得失敗時はデモ表示 / 60秒自動更新</span>
+</div>
+<script>
+const EQUITIES = [
+  { id:'nikkei',   symbol:'^N225',     name:'日経平均',  tag:'NIKKEI 225', color:'#00e5a0', flag:'🇯🇵' },
+  { id:'topix',    symbol:'^TOPX',     name:'TOPIX',     tag:'TOPIX',      color:'#00b870', flag:'🇯🇵' },
+  { id:'dow',      symbol:'^DJI',      name:'NYダウ',    tag:'DOW JONES',  color:'#00aaff', flag:'🇺🇸' },
+  { id:'sp500',    symbol:'^GSPC',     name:'S&P 500',   tag:'S&P 500',    color:'#40c8ff', flag:'🇺🇸' },
+  { id:'shanghai', symbol:'000001.SS', name:'上海総合',  tag:'SSE COMP',   color:'#ff6060', flag:'🇨🇳' },
+  { id:'dax',      symbol:'^GDAXI',    name:'DAX',       tag:'FRANKFURT',  color:'#f0c040', flag:'🇩🇪' },
+  { id:'ftse',     symbol:'^FTSE',     name:'FTSE 100',  tag:'LONDON',     color:'#c0a0ff', flag:'🇬🇧' },
+  { id:'cac',      symbol:'^FCHI',     name:'CAC 40',    tag:'PARIS',      color:'#ff80c0', flag:'🇫🇷' },
+  { id:'kospi',    symbol:'^KS11',     name:'KOSPI',     tag:'SEOUL',      color:'#80e0ff', flag:'🇰🇷' },
+];
+const MOCK_CHG = {
+  '^N225':-3.40, '^TOPX':-2.80, '^DJI':-1.63,
+  '^GSPC':-1.50, '000001.SS':-0.48, '^GDAXI':0.52,
+  '^FTSE':-0.42, '^FCHI':-0.65, '^KS11':-0.38,
+};
+function mockHistory(symbol, period) {
+  const chg = MOCK_CHG[symbol] || 0;
+  const cfg = {
+    '1d':{ pts:78,  interval:5*60000,    vol:0.08 },
+    '1w':{ pts:35,  interval:30*60000,   vol:0.15 },
+    '1m':{ pts:22,  interval:86400000,   vol:0.8  },
+    '6m':{ pts:126, interval:86400000,   vol:0.9  },
+    '1y':{ pts:52,  interval:7*86400000, vol:1.2  },
+  }[period] || { pts:30, interval:86400000, vol:0.8 };
+  const now = Date.now();
+  const start = period === '1d'
+    ? (() => { const d=new Date(); d.setHours(9,0,0,0); return d.getTime(); })()
+    : now - cfg.pts * cfg.interval;
+  let v = 0;
+  return Array.from({length: cfg.pts+1}, (_,i) => {
+    const remaining = cfg.pts - i;
+    const drift = remaining > 0 ? (chg - v) / (remaining + 1) : 0;
+    v += drift + (Math.random() - 0.5) * cfg.vol * 2;
+    return { t: start + i*cfg.interval, v: parseFloat(v.toFixed(3)) };
+  });
+}
+const liveData = {};
+async function fetchQuote(symbol) {
+  try {
+    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`, {signal:AbortSignal.timeout(5000)});
+    if (!r.ok) throw 0;
+    const d = await r.json();
+    const meta = d.result?.[0]?.meta;
+    if (!meta?.regularMarketPrice) throw 0;
+    const price = meta.regularMarketPrice;
+    const prev  = meta.previousClose || meta.chartPreviousClose || price;
+    return { chgPct: (price-prev)/prev*100, live:true };
+  } catch {
+    return { chgPct: MOCK_CHG[symbol] ?? 0, live:false };
+  }
+}
+async function fetchHistory(symbol, period) {
+  const rangeMap = { '1d':'1d', '1w':'5d', '1m':'1mo', '6m':'6mo', '1y':'1y' };
+  const ivMap    = { '1d':'5m', '1w':'30m','1m':'1d',  '6m':'1d',  '1y':'1wk' };
+  try {
+    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=${ivMap[period]}&range=${rangeMap[period]}`, {signal:AbortSignal.timeout(6000)});
+    if (!r.ok) throw 0;
+    const d = await r.json();
+    const res = d.result?.[0];
+    if (!res) throw 0;
+    const raw = res.timestamp.map((t,i) => ({t:t*1000, v:res.indicators.quote[0].close[i]})).filter(x=>x.v!=null);
+    if (raw.length < 2) throw 0;
+    const base = raw[0].v;
+    return raw.map(x => ({ t:x.t, v:parseFloat(((x.v-base)/base*100).toFixed(3)) }));
+  } catch {
+    return mockHistory(symbol, period);
+  }
+}
+const cc  = v => v>0?'up':v<0?'down':'flat';
+const ar  = v => v>0?'▲':v<0?'▼':'—';
+const fmtPct = v => (v>=0?'+':'')+v.toFixed(2)+'%';
+function drawSpark(canvas, data, color) {
+  if (!canvas||!data||data.length<2) return;
+  const W=canvas.width=canvas.offsetWidth||180, H=canvas.height=36;
+  const ctx=canvas.getContext('2d'); ctx.clearRect(0,0,W,H);
+  const vals=data.map(d=>d.v), mn=Math.min(...vals), mx=Math.max(...vals), rng=mx-mn||1;
+  const pts=vals.map((v,i)=>({x:(i/(vals.length-1))*W, y:H-((v-mn)/rng)*(H-4)-2}));
+  const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,color+'50'); g.addColorStop(1,color+'00');
+  ctx.beginPath(); ctx.moveTo(pts[0].x,H); pts.forEach(p=>ctx.lineTo(p.x,p.y));
+  ctx.lineTo(pts[pts.length-1].x,H); ctx.closePath(); ctx.fillStyle=g; ctx.fill();
+  ctx.beginPath(); pts.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));
+  ctx.strokeStyle=color; ctx.lineWidth=1.5; ctx.stroke();
+}
+function buildCard(item, d, hist) {
+  const slot=document.createElement('div'); slot.className='card-slot'; slot.id='slot-'+item.id;
+  const el=document.createElement('div'); el.className='card'; el.id='card-'+item.id;
+  const cls=cc(d.chgPct);
+  const col=cls==='up'?'var(--green)':cls==='down'?'var(--red)':'var(--text2)';
+  el.innerHTML=`
+    <div class="c-tag"><span>${item.tag}</span><span>${item.flag}</span></div>
+    <div class="c-name">${item.name}</div>
+    <div class="c-chg" style="color:${col}">
+      <span>${ar(d.chgPct)}${Math.abs(d.chgPct).toFixed(2)}</span>
+      <span class="c-chg-sub">%</span>
+    </div>
+    <canvas class="c-spark" id="spark-${item.id}"></canvas>
+    ${!d.live?'<div class="demo-tag">DEMO</div>':''}
+  `;
+  el.addEventListener('click',()=>selectItem(item));
+  requestAnimationFrame(()=>drawSpark(document.getElementById('spark-'+item.id),hist,item.color));
+  slot.appendChild(el);
+  return slot;
+}
+let mainChart=null, currentItem=null, currentPeriod='1d';
+function closeChart() {
+  document.getElementById('inlineChartPanel')?.remove();
+  if (mainChart){mainChart.destroy();mainChart=null;}
+  document.querySelectorAll('.card').forEach(c=>c.classList.remove('selected'));
+  currentItem=null;
+}
+function createChartPanel() {
+  const wrap=document.createElement('div'); wrap.className='inline-chart-wrap'; wrap.id='inlineChartPanel';
+  const panel=document.createElement('div'); panel.className='chart-panel';
+  panel.innerHTML=`
+    <button class="cp-close" onclick="closeChart()">✕</button>
+    <div class="cp-header">
+      <div><div class="cp-title" id="chartTitle">—</div><div class="cp-sub">期間始値を0%とした増減率</div></div>
+      <div class="cp-chg" id="chartChg">—</div>
+    </div>
+    <div class="period-tabs">
+      <button class="ptab active" onclick="switchPeriod(this,'1d')">1日</button>
+      <button class="ptab" onclick="switchPeriod(this,'1w')">1週間</button>
+      <button class="ptab" onclick="switchPeriod(this,'1m')">1ヶ月</button>
+      <button class="ptab" onclick="switchPeriod(this,'6m')">6ヶ月</button>
+      <button class="ptab" onclick="switchPeriod(this,'1y')">1年</button>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="mainChart"></canvas>
+      <div class="chart-loader" id="chartLoader"><div class="spin"></div>LOADING...</div>
+    </div>
+  `;
+  wrap.appendChild(panel);
+  return wrap;
+}
+async function selectItem(item) {
+  if (currentItem?.id===item.id){closeChart();return;}
+  currentItem=item;
+  document.querySelectorAll('.card').forEach(c=>c.classList.remove('selected'));
+  document.getElementById('card-'+item.id)?.classList.add('selected');
+  document.getElementById('inlineChartPanel')?.remove();
+  if (mainChart){mainChart.destroy();mainChart=null;}
+  const slot=document.getElementById('slot-'+item.id);
+  const panel=createChartPanel();
+  slot?.parentElement?.insertBefore(panel,slot.nextSibling);
+  const d=liveData[item.symbol];
+  document.getElementById('chartTitle').textContent=item.flag+' '+item.name+'  /  '+item.tag;
+  if (d) {
+    const cls=cc(d.chgPct);
+    document.getElementById('chartChg').textContent=fmtPct(d.chgPct)+' 前日比';
+    document.getElementById('chartChg').style.color=cls==='up'?'var(--green)':cls==='down'?'var(--red)':'var(--text2)';
+  }
+  setTimeout(()=>panel.scrollIntoView({behavior:'smooth',block:'nearest'}),50);
+  await renderChart(item,currentPeriod);
+}
+async function switchPeriod(btn,period) {
+  document.querySelectorAll('.ptab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active'); currentPeriod=period;
+  if (currentItem) await renderChart(currentItem,period);
+}
+async function renderChart(item,period) {
+  const loader=document.getElementById('chartLoader'); loader.style.display='flex';
+  const hist=await fetchHistory(item.symbol,period); loader.style.display='none';
+  const isUp=(hist[hist.length-1]?.v??0)>=(hist[0]?.v??0);
+  const lc=isUp?'#00e5a0':'#ff3355';
+  const labels=hist.map(h=>{
+    const d=new Date(h.t);
+    if (period==='1d') return `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+    if (period==='1w') return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+    return `${d.getMonth()+1}/${d.getDate()}`;
+  });
+  const ctx=document.getElementById('mainChart').getContext('2d');
+  if (mainChart){mainChart.destroy();mainChart=null;}
+  const grad=ctx.createLinearGradient(0,0,0,260);
+  grad.addColorStop(0,lc+'30'); grad.addColorStop(1,lc+'00');
+  mainChart=new Chart(ctx,{
+    type:'line',
+    data:{labels,datasets:[{data:hist.map(h=>h.v),borderColor:lc,borderWidth:2,backgroundColor:grad,pointRadius:0,pointHoverRadius:4,pointHoverBackgroundColor:lc,fill:true,tension:0.3}]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{intersect:false,mode:'index'},
+      plugins:{
+        legend:{display:false},
+        tooltip:{backgroundColor:'#060e16',borderColor:'#0f2d40',borderWidth:1,titleColor:'#7aa0b8',bodyColor:lc,titleFont:{family:'Share Tech Mono',size:10},bodyFont:{family:'Orbitron',size:13,weight:'700'},callbacks:{label:ctx=>(ctx.parsed.y>=0?'+':'')+ctx.parsed.y.toFixed(2)+'%'}}
+      },
+      scales:{
+        x:{grid:{color:'rgba(12,30,44,0.8)'},ticks:{color:'#2a5060',font:{family:'Share Tech Mono',size:9},maxTicksLimit:8}},
+        y:{position:'right',grid:{color:'rgba(12,30,44,0.8)'},ticks:{color:'#2a5060',font:{family:'Share Tech Mono',size:9},callback:v=>(v>=0?'+':'')+v.toFixed(1)+'%'}}
+      }
+    }
+  });
+}
+function buildTicker() {
+  let html='';
+  EQUITIES.forEach(item=>{
+    const d=liveData[item.symbol]; if(!d)return;
+    const cls=cc(d.chgPct);
+    html+=`<span class="ti"><span class="ti-name">${item.flag} ${item.tag}</span><span class="${cls}">${ar(d.chgPct)}${Math.abs(d.chgPct).toFixed(2)}%</span></span>`;
+  });
+  document.getElementById('tickerTrack').innerHTML=html+html;
+}
+async function loadAll() {
+  const [quotes,sparks]=await Promise.all([
+    Promise.all(EQUITIES.map(item=>fetchQuote(item.symbol))),
+    Promise.all(EQUITIES.map(item=>fetchHistory(item.symbol,'1d'))),
+  ]);
+  EQUITIES.forEach((item,i)=>{if(quotes[i])liveData[item.symbol]=quotes[i];});
+  const g=document.getElementById('equityGrid'); g.innerHTML='';
+  EQUITIES.forEach((item,i)=>{
+    const d=liveData[item.symbol]; if(!d)return;
+    g.appendChild(buildCard(item,d,sparks[i]));
+  });
+  buildTicker();
+  if (currentItem) renderChart(currentItem,currentPeriod);
+  document.getElementById('lastUpdate').textContent=new Date().toLocaleTimeString('ja-JP');
+}
+setInterval(()=>{
+  document.getElementById('clock').textContent=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+},1000);
+loadAll();
+setInterval(loadAll,60000);
+</script>
+</body>
+</html>
